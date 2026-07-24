@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Coding Robot: 50 Levels Journey</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Kanit:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                        display: ['Fredoka', 'sans-serif'],
+                    },
+                    colors: {
+                        'sky-pastel': '#D2EAF4',
+                        'midnight': '#111324',
+                        'fox-orange': '#E35F14',
+                        'tree-dark': '#2D5A27',
+                        'tree-mid': '#386F30',
+                        'tree-light': '#44863B',
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-slight': 'bounceSlight 2s infinite',
+                    },
+                    keyframes: {
+                        bounceSlight: {
+                            '0%, 100%': { transform: 'translateY(-5%)' },
+                            '50%': { transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { margin: 0; overflow: hidden; touch-action: none; background-color: #111324; }
+        .glass-panel {
+            background: rgba(17, 19, 36, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .modal-glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .slot-active { box-shadow: 0 0 15px 2px #E35F14; border-color: #E35F14; }
+    </style>
+</head>
+<body class="text-white font-sans h-screen w-screen flex flex-col md:flex-row select-none">
+
+    <!-- Left Column: Canvas & Viewport Controls -->
+    <div class="relative flex-1 h-[60vh] md:h-screen w-full bg-sky-pastel overflow-hidden" id="canvas-container">
+        <canvas id="gameCanvas" class="absolute top-0 left-0 w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+        
+        <!-- Objective Banner -->
+        <div class="absolute top-4 left-0 right-0 flex justify-center pointer-events-none z-10">
+            <div class="bg-white/80 backdrop-blur text-gray-800 px-6 py-2 rounded-full shadow-lg font-display font-bold text-lg pointer-events-auto border-2 border-white flex items-center gap-2">
+                <span id="level-indicator">Level 1</span>
+                <span class="text-gray-400">|</span>
+                <span class="text-amber-500">Find the Golden Pinecone!</span>
+            </div>
+        </div>
+
+        <!-- Camera Controls -->
+        <div class="absolute bottom-4 left-4 flex flex-col gap-2 z-10">
+            <button id="btn-zoom-in" class="w-10 h-10 bg-white/90 text-gray-800 rounded-full shadow-md hover:bg-white active:scale-95 font-bold text-xl">+</button>
+            <button id="btn-zoom-out" class="w-10 h-10 bg-white/90 text-gray-800 rounded-full shadow-md hover:bg-white active:scale-95 font-bold text-xl">-</button>
+            <button id="btn-recenter" class="w-10 h-10 bg-white/90 text-gray-800 rounded-full shadow-md hover:bg-white active:scale-95 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+            </button>
+        </div>
+
+        <!-- Speed Toggle -->
+        <button id="btn-speed" class="absolute bottom-4 right-4 z-10 px-4 py-2 bg-indigo-500/90 text-white rounded-full shadow-md hover:bg-indigo-400 active:scale-95 font-bold flex items-center gap-1 transition-colors">
+            Speed: <span id="speed-indicator">1x</span>
+        </button>
+        
+        <button id="btn-levels-menu" class="absolute top-4 right-4 z-10 px-4 py-2 bg-emerald-500/90 text-white rounded-full shadow-md hover:bg-emerald-400 active:scale-95 font-bold font-display shadow-lg">
+            Levels
+        </button>
+    </div>
+
+    <!-- Right Column: Code Workspace -->
+    <div class="glass-panel w-full md:w-[400px] h-[40vh] md:h-screen flex flex-col z-20 border-t md:border-t-0 md:border-l border-white/10 shrink-0">
+        <!-- Workspace Header -->
+        <div class="p-4 border-b border-white/10 flex justify-between items-center bg-black/20">
+            <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+                <svg class="w-6 h-6 text-fox-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                Workspace
+            </h2>
+            <div class="text-sm text-gray-400 font-mono"><span id="slot-count">0</span> / <span id="max-slots">10</span></div>
+        </div>
+
+        <!-- Command Slots Area -->
+        <div class="flex-1 p-4 overflow-y-auto hide-scrollbar" id="slots-container">
+            <div id="slots-grid" class="flex flex-col gap-2">
+                <!-- Slots generated via JS -->
+            </div>
+        </div>
+
+        <!-- Command Palette & Controls -->
+        <div class="p-4 bg-black/40 border-t border-white/10 flex flex-col gap-3">
+            <div class="grid grid-cols-3 gap-2">
+                <button id="btn-cmd-forward" class="cmd-btn bg-blue-500 hover:bg-blue-400 border-b-4 border-blue-700 active:border-b-0 active:translate-y-1 rounded-xl p-2 flex flex-col items-center justify-center transition-all">
+                    <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
+                    <span class="text-xs font-bold font-display">FORWARD</span>
+                </button>
+                <button id="btn-cmd-left" class="cmd-btn bg-purple-500 hover:bg-purple-400 border-b-4 border-purple-700 active:border-b-0 active:translate-y-1 rounded-xl p-2 flex flex-col items-center justify-center transition-all opacity-50 cursor-not-allowed">
+                    <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                    <span class="text-xs font-bold font-display">TURN LEFT</span>
+                </button>
+                <button id="btn-cmd-right" class="cmd-btn bg-pink-500 hover:bg-pink-400 border-b-4 border-pink-700 active:border-b-0 active:translate-y-1 rounded-xl p-2 flex flex-col items-center justify-center transition-all">
+                    <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    <span class="text-xs font-bold font-display">TURN RIGHT</span>
+                </button>
+            </div>
+            
+            <div class="flex gap-2">
+                <button id="btn-clear" class="flex-1 bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/50 rounded-lg py-2 font-bold transition-colors">Clear</button>
+                <button id="btn-run" class="flex-[2] bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 rounded-lg py-2 font-bold font-display text-lg animate-pulse-fast transition-all">RUN PROGRAM</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level Select Modal -->
+    <div id="modal-levels" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
+        <div class="modal-glass w-[90%] max-w-4xl h-[80vh] rounded-3xl p-6 md:p-8 flex flex-col relative transform scale-95 transition-transform duration-300">
+            <button id="btn-close-levels" class="absolute top-4 right-4 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <h2 class="text-3xl font-display font-bold text-center mb-6 text-white drop-shadow-md">Journey Map</h2>
+            <div class="flex-1 overflow-y-auto hide-scrollbar">
+                <div id="levels-grid" class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-3">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory / Result Modal -->
+    <div id="modal-result" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300 overflow-hidden">
+        <!-- Confetti Canvas -->
+        <canvas id="confettiCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+        
+        <div class="modal-glass w-[90%] max-w-md rounded-3xl p-8 flex flex-col items-center relative transform scale-95 transition-transform duration-300 text-center z-10 border-t border-white/40">
+            <div id="result-icon" class="w-24 h-24 mb-4 rounded-full flex items-center justify-center text-4xl shadow-2xl">
+                <!-- Icon injected -->
+            </div>
+            <h2 id="result-title" class="text-4xl font-display font-bold mb-2 text-white drop-shadow-lg">Level Clear!</h2>
+            <p id="result-msg" class="text-lg text-gray-200 mb-6">Excellent algorithmic logic!</p>
+            
+            <div id="star-container" class="flex gap-2 mb-8 hidden">
+                <svg class="star w-12 h-12 text-gray-600 transition-colors duration-500" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+                <svg class="star w-12 h-12 text-gray-600 transition-colors duration-500 delay-150" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+                <svg class="star w-12 h-12 text-gray-600 transition-colors duration-500 delay-300" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+            </div>
+            
+            <div class="flex gap-4 w-full">
+                <button id="btn-result-retry" class="flex-1 bg-gray-600 hover:bg-gray-500 border-b-4 border-gray-800 active:border-b-0 active:translate-y-1 rounded-xl py-3 font-bold text-lg transition-all">Retry</button>
+                <button id="btn-result-next" class="flex-1 bg-amber-500 hover:bg-amber-400 border-b-4 border-amber-700 active:border-b-0 active:translate-y-1 rounded-xl py-3 font-bold text-lg font-display transition-all shadow-lg text-amber-950">Next Level</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Web Audio API Synth Engine
+        class AudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                    this.enabled = true;
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            playTone(freq, type, duration, vol=0.1, sweep=null) {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (sweep) {
+                    osc.frequency.exponentialRampToValueAtTime(sweep, this.ctx.currentTime + duration);
+                }
+                
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            move() { this.playTone(300, 'triangle', 0.2, 0.15, 600); }
+            turn() { this.playTone(450, 'sine', 0.15, 0.1, 550); }
+            bump() { this.playTone(150, 'sawtooth', 0.2, 0.2, 50); }
+            success() {
+                if (!this.enabled) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, i) => {
+                    setTimeout(() => this.playTone(freq, 'sine', 0.3, 0.15), i * 150);
+                });
+            }
+            fail() { this.playTone(240, 'sawtooth', 0.5, 0.2, 80); }
+        }
+        const audio = new AudioEngine();
+
+        // Game Constants
+        const TILE_W = 66;
+        const TILE_H = 33;
+        const MAX_LEVELS = 50;
+        
+        // Dirs: 0=NE(up-right), 1=SE(down-right), 2=SW(down-left), 3=NW(up-left)
+        // Map relative to array [r][c] where r goes down-left, c goes down-right
+        const DIRS = [
+            { dr: -1, dc: 0, angle: Math.PI + Math.PI/4 },     // 0: North (visually up-left)
+            { dr: 0, dc: 1,  angle: -Math.PI/4 },              // 1: East (visually up-right)
+            { dr: 1, dc: 0,  angle: Math.PI/4 },               // 2: South (visually down-right)
+            { dr: 0, dc: -1, angle: Math.PI - Math.PI/4 }      // 3: West (visually down-left)
+        ];
+        
+        // Colors
+        const C_BG = '#D2EAF4';
+        const C_TILE_TOP = '#8EB84D';
+        const C_TILE_L = '#6D9436';
+        const C_TILE_R = '#7EAB3F';
+        const C_TILE_LINE = '#FFFFFF';
+        const C_SHADOW = 'rgba(0,0,0,0.18)';
+        
+        // State
+        let state = {
+            level: 1,
+            gridSize: 4,
+            map: [], // 0: empty, 1: tree, 2: target
+            start: { r: 0, c: 0, dir: 1 },
+            target: { r: 0, c: 0 },
+            robot: { r: 0, c: 0, dir: 1, visR: 0, visC: 0, visAngle: 0 },
+            commands: [], // 'F', 'R', 'L'
+            maxSlots: 5,
+            optimalLen: 5,
+            status: 'idle', // idle, running, success, fail
+            animProgress: 0, // 0 to 1 for current action
+            currentCmdIdx: 0,
+            camera: { x: 0, y: 0, zoom: 1 },
+            speed: 1, // 1x or 2x
+            progress: JSON.parse(localStorage.getItem('robotProgress')) || {}, // { levelNum: stars (1-3) }
+            touch: { isDown: false, startX: 0, startY: 0, camStartX: 0, camStartY: 0 }
+        };
+
+        // Ensure progress is initialized
+        if(typeof state.progress !== 'object') state.progress = {};
+
+        // Canvas Setup
+        const cvs = document.getElementById('gameCanvas');
+        const ctx = cvs.getContext('2d', { alpha: false });
+        
+        function resize() {
+            cvs.width = cvs.parentElement.clientWidth;
+            cvs.height = cvs.parentElement.clientHeight;
+            centerCamera();
+        }
+        window.addEventListener('resize', resize);
+        
+        // Iso Math
+        function getIsoX(r, c) {
+            return (c - r) * (TILE_W / 2) * state.camera.zoom;
+        }
+        function getIsoY(r, c) {
+            return (c + r) * (TILE_H / 2) * state.camera.zoom;
+        }
+        function toScreen(r, c) {
+            return {
+                x: state.camera.x + getIsoX(r, c),
+                y: state.camera.y + getIsoY(r, c)
+            };
+        }
+        
+        function centerCamera() {
+            if (!state.map.length) return;
+            const midR = state.gridSize / 2 - 0.5;
+            const midC = state.gridSize / 2 - 0.5;
+            const isoX = (midC - midR) * (TILE_W / 2) * state.camera.zoom;
+            const isoY = (midC + midR) * (TILE_H / 2) * state.camera.zoom;
+            
+            state.camera.x = (cvs.width / 2) - isoX;
+            // Adjust Y slightly up to account for tall objects
+            state.camera.y = (cvs.height / 2) - isoY + (20 * state.camera.zoom); 
+        }
+
+        // Level Generator & BFS
+        function generateLevel(levelNum) {
+            state.level = levelNum;
+            const isBeginner = levelNum <= 4;
+            
+            // Scaling difficulty
+            if (levelNum <= 10) state.gridSize = 4;
+            else if (levelNum <= 20) state.gridSize = 5;
+            else if (levelNum <= 35) state.gridSize = 6;
+            else state.gridSize = 7;
+
+            const baseObstacles = Math.floor(levelNum / 4) + (isBeginner ? 1 : 2);
+            const numTrees = Math.min(baseObstacles, Math.floor(state.gridSize * state.gridSize * 0.4));
+            
+            let attempts = 0;
+            let validLevel = false;
+
+            while (!validLevel && attempts < 100) {
+                attempts++;
+                // 1. Init empty grid
+                state.map = Array(state.gridSize).fill().map(() => Array(state.gridSize).fill(0));
+                
+                // 2. Place start and target on edges mostly
+                state.start.r = Math.floor(Math.random() * state.gridSize);
+                state.start.c = Math.floor(Math.random() * state.gridSize);
+                state.start.dir = Math.floor(Math.random() * 4);
+                
+                do {
+                    state.target.r = Math.floor(Math.random() * state.gridSize);
+                    state.target.c = Math.floor(Math.random() * state.gridSize);
+                } while (state.target.r === state.start.r && state.target.c === state.start.c);
+                
+                state.map[state.target.r][state.target.c] = 2;
+
+                // 3. Place Trees
+                let treesPlaced = 0;
+                while (treesPlaced < numTrees) {
+                    let tr = Math.floor(Math.random() * state.gridSize);
+                    let tc = Math.floor(Math.random() * state.gridSize);
+                    if (state.map[tr][tc] === 0 && !(tr === state.start.r && tc === state.start.c)) {
+                        state.map[tr][tc] = 1;
+                        treesPlaced++;
+                    }
+                }
+
+                // 4. Run BFS to ensure solvability and get optimal path
+                let pathLen = solveBFS(state.map, state.start, state.target, isBeginner);
+                if (pathLen > 0) {
+                    validLevel = true;
+                    state.optimalLen = pathLen;
+                    // Give buffer based on path length, tight for early levels
+                    state.maxSlots = pathLen + (isBeginner ? 2 : 3); 
+                }
+            }
+            
+            if(!validLevel) console.error("Failed to generate valid level!");
+            
+            resetToStart();
+            updateUI();
+            centerCamera();
+        }
+
+        function solveBFS(grid, start, target, disableLeft) {
+            // Queue holds {r, c, dir, dist}
+            let q = [{r: start.r, c: start.c, dir: start.dir, dist: 0}];
+            // Visited key: r_c_dir
+            let visited = new Set([`${start.r}_${start.c}_${start.dir}`]);
+            const maxDist = 30; // safety
+
+            let head = 0;
+            while(head < q.length) {
+                let curr = q[head++];
+                if (curr.r === target.r && curr.c === target.c) return curr.dist;
+                if (curr.dist >= maxDist) continue;
+
+                // Move Forward
+                let nr = curr.r + DIRS[curr.dir].dr;
+                let nc = curr.c + DIRS[curr.dir].dc;
+                if (nr >= 0 && nr < state.gridSize && nc >= 0 && nc < state.gridSize && grid[nr][nc] !== 1) {
+                    let kF = `${nr}_${nc}_${curr.dir}`;
+                    if (!visited.has(kF)) {
+                        visited.add(kF);
+                        q.push({r: nr, c: nc, dir: curr.dir, dist: curr.dist + 1});
+                    }
+                }
+
+                // Turn Right
+                let nDirR = (curr.dir + 1) % 4;
+                let kR = `${curr.r}_${curr.c}_${nDirR}`;
+                if (!visited.has(kR)) {
+                    visited.add(kR);
+                    q.push({r: curr.r, c: curr.c, dir: nDirR, dist: curr.dist + 1});
+                }
+
+                // Turn Left
+                if (!disableLeft) {
+                    let nDirL = (curr.dir + 3) % 4;
+                    let kL = `${curr.r}_${curr.c}_${nDirL}`;
+                    if (!visited.has(kL)) {
+                        visited.add(kL);
+                        q.push({r: curr.r, c: curr.c, dir: nDirL, dist: curr.dist + 1});
+                    }
+                }
+            }
+            return -1; // Unsolvable
+        }
+
+        function resetToStart() {
+            state.robot.r = state.start.r;
+            state.robot.c = state.start.c;
+            state.robot.dir = state.start.dir;
+            state.robot.visR = state.start.r;
+            state.robot.visC = state.start.c;
+            state.robot.visAngle = DIRS[state.start.dir].angle;
+            state.status = 'idle';
+            state.currentCmdIdx = 0;
+            state.animProgress = 0;
+        }
+
+        // Drawing Primitives
+        function drawTile(x, y, z) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - (TILE_H/2)*z);
+            ctx.lineTo(x + (TILE_W/2)*z, y);
+            ctx.lineTo(x, y + (TILE_H/2)*z);
+            ctx.lineTo(x - (TILE_W/2)*z, y);
+            ctx.closePath();
+        }
+
+        function renderShadow(x, y, width, height) {
+            ctx.fillStyle = C_SHADOW;
+            ctx.beginPath();
+            ctx.ellipse(x, y, width, height, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function renderTree(x, y, z) {
+            // Shadow
+            renderShadow(x, y, 20*z, 10*z);
+            
+            // Trunk
+            ctx.fillStyle = '#654228';
+            ctx.fillRect(x - 3*z, y - 10*z, 6*z, 10*z);
+            
+            // Leaves (Low poly layers)
+            const drawTriangle = (yOff, w, h, c) => {
+                ctx.fillStyle = c;
+                ctx.beginPath();
+                ctx.moveTo(x, y - yOff*z - h*z);
+                ctx.lineTo(x + w*z, y - yOff*z);
+                ctx.lineTo(x - w*z, y - yOff*z);
+                ctx.fill();
+            };
+            
+            drawTriangle(8, 20, 25, C_tree_dark = '#2D5A27');
+            drawTriangle(18, 16, 20, C_tree_mid = '#386F30');
+            drawTriangle(28, 12, 18, C_tree_light = '#44863B');
+        }
+
+        function renderTarget(x, y, z, time) {
+            // Hover animation
+            const hover = Math.sin(time / 300) * 5 * z;
+            y -= (15 * z + hover);
+            
+            // Shadow underneath (pulsing)
+            renderShadow(x, y + 15*z + hover, 15*z + Math.cos(time/300)*2*z, 7*z);
+
+            // Golden Pinecone (Diamond shape layers)
+            ctx.fillStyle = '#F59E0B'; // Amber
+            const drawDiamond = (yOff, w, h) => {
+                ctx.beginPath();
+                ctx.moveTo(x, y - yOff*z - h*z);
+                ctx.lineTo(x + w*z, y - yOff*z);
+                ctx.lineTo(x, y - yOff*z + h*z);
+                ctx.lineTo(x - w*z, y - yOff*z);
+                ctx.fill();
+            };
+
+            drawDiamond(0, 10, 10);
+            ctx.fillStyle = '#FBBF24';
+            drawDiamond(8, 12, 12);
+            ctx.fillStyle = '#FCD34D';
+            drawDiamond(18, 8, 10);
+            
+            // Glow
+            ctx.shadowColor = '#FEF08A';
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath();
+            ctx.arc(x, y - 18*z, 3*z, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0; // reset
+        }
+
+        function renderRobot(x, y, z, angle) {
+            const size = 12 * z;
+            y -= 10 * z; // float above ground slightly
+            
+            // Shadow
+            renderShadow(x, y + 10*z, size*1.5, size*0.8);
+
+            ctx.save();
+            ctx.translate(x, y);
+            
+            ctx.scale(1, 0.5); // Isometric squash
+            ctx.rotate(angle); // Rotate in flattened plane
+            
+            // Robot Base (Treads/Wheels area)
+            ctx.fillStyle = '#374151'; // Dark Gray
+            ctx.fillRect(-size*1.2, -size*1.2, size*2.4, size*2.4);
+            
+            // Un-squash for height elements
+            ctx.rotate(-angle);
+            ctx.scale(1, 2);
+            
+            // Robot Main Body
+            ctx.fillStyle = '#9CA3AF'; // Gray
+            ctx.beginPath();
+            ctx.moveTo(-size, 0);
+            ctx.lineTo(size, 0);
+            ctx.lineTo(size, -size*1.5);
+            ctx.lineTo(-size, -size*1.5);
+            ctx.fill();
+
+            // Screen/Face Panel
+            ctx.fillStyle = '#111827'; // Darker gray for screen background
+            ctx.beginPath();
+            ctx.moveTo(-size*0.7, -size*1.2);
+            ctx.lineTo(size*0.7, -size*1.2);
+            ctx.lineTo(size*0.7, -size*0.3);
+            ctx.lineTo(-size*0.7, -size*0.3);
+            ctx.fill();
+            
+            // Eyes (Glowing Blue)
+            ctx.fillStyle = '#3B82F6'; 
+            ctx.shadowColor = '#60A5FA';
+            ctx.shadowBlur = 5;
+            // Left Eye
+            ctx.fillRect(Math.cos(angle)*size*0.3 - size*0.4, Math.sin(angle)*size*0.3 - size*0.9, size*0.3, size*0.3);
+            // Right Eye
+            ctx.fillRect(Math.cos(angle)*size*0.3 + size*0.1, Math.sin(angle)*size*0.3 - size*0.9, size*0.3, size*0.3);
+            ctx.shadowBlur = 0; // Reset shadow
+            
+            // Antenna
+            ctx.fillStyle = '#4B5563';
+            ctx.fillRect(-size*0.1, -size*2, size*0.2, size*0.5);
+            // Antenna Bulb (Glowing Red)
+            ctx.fillStyle = '#EF4444';
+            ctx.shadowColor = '#F87171';
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(0, -size*2.1, size*0.3, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0; // Reset shadow
+
+            // Directional Beam (Cone)
+            ctx.globalCompositeOperation = 'screen';
+            ctx.scale(1, 0.5);
+            ctx.rotate(angle);
+            
+            const grad = ctx.createLinearGradient(size, 0, size*4, 0);
+            grad.addColorStop(0, 'rgba(59, 130, 246, 0.5)'); // Blue tinted beam
+            grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(size, 0);
+            ctx.lineTo(size*4, size*2);
+            ctx.lineTo(size*4, -size*2);
+            ctx.fill();
+            
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.restore();
+        }
+
+        let lastTime = 0;
+        function render(time) {
+            requestAnimationFrame(render);
+            const dt = time - lastTime;
+            lastTime = time;
+
+            // Fill Background
+            ctx.fillStyle = C_BG;
+            ctx.fillRect(0, 0, cvs.width, cvs.height);
+
+            if (state.map.length === 0) return;
+
+            const z = state.camera.zoom;
+            
+            // Build rendering list for depth sorting (Painter's Algorithm)
+            let renderList = [];
+
+            for (let r = 0; r < state.gridSize; r++) {
+                for (let c = 0; c < state.gridSize; c++) {
+                    const depth = r + c;
+                    const pos = toScreen(r, c);
+                    
+                    // Base Tile
+                    renderList.push({ type: 'tile', r, c, x: pos.x, y: pos.y, depth: depth - 0.1 });
+                    
+                    // Object on tile
+                    const obj = state.map[r][c];
+                    if (obj === 1) renderList.push({ type: 'tree', x: pos.x, y: pos.y, depth: depth });
+                    if (obj === 2) renderList.push({ type: 'target', x: pos.x, y: pos.y, depth: depth });
+                }
+            }
+
+            // Add Robot to render list
+            const robotPos = toScreen(state.robot.visR, state.robot.visC);
+            const robotDepth = state.robot.visR + state.robot.visC;
+            renderList.push({ type: 'robot', x: robotPos.x, y: robotPos.y, depth: robotDepth, angle: state.robot.visAngle });
+
+            // Sort by depth
+            renderList.sort((a, b) => a.depth - b.depth);
+
+            // Draw
+            for (let item of renderList) {
+                if (item.type === 'tile') {
+                    // Top face
+                    ctx.fillStyle = C_TILE_TOP;
+                    drawTile(item.x, item.y, z);
+                    ctx.fill();
+                    
+                    // Stroke/Border
+                    ctx.strokeStyle = C_TILE_LINE;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    // Left face (thickness)
+                    ctx.fillStyle = C_TILE_L;
+                    ctx.beginPath();
+                    ctx.moveTo(item.x - (TILE_W/2)*z, item.y);
+                    ctx.lineTo(item.x, item.y + (TILE_H/2)*z);
+                    ctx.lineTo(item.x, item.y + (TILE_H/2)*z + 10*z);
+                    ctx.lineTo(item.x - (TILE_W/2)*z, item.y + 10*z);
+                    ctx.fill();
+                    
+                    // Right face
+                    ctx.fillStyle = C_TILE_R;
+                    ctx.beginPath();
+                    ctx.moveTo(item.x, item.y + (TILE_H/2)*z);
+                    ctx.lineTo(item.x + (TILE_W/2)*z, item.y);
+                    ctx.lineTo(item.x + (TILE_W/2)*z, item.y + 10*z);
+                    ctx.lineTo(item.x, item.y + (TILE_H/2)*z + 10*z);
+                    ctx.fill();
+                } 
+                else if (item.type === 'tree') renderTree(item.x, item.y, z);
+                else if (item.type === 'target') renderTarget(item.x, item.y, z, time);
+                else if (item.type === 'robot') renderRobot(item.x, item.y, z, item.angle);
+            }
+
+            updateGameLogic(dt);
+        }
+
+        function updateGameLogic(dt) {
+            if (state.status !== 'running') return;
+
+            const speedMult = state.speed === 2 ? 0.004 : 0.002;
+            state.animProgress += dt * speedMult;
+
+            if (state.currentCmdIdx >= state.commands.length) {
+                // Finished program
+                checkWinCondition();
+                return;
+            }
+
+            const cmd = state.commands[state.currentCmdIdx];
+            
+            // Highlight current UI slot
+            document.querySelectorAll('.cmd-slot').forEach((el, i) => {
+                if(i === state.currentCmdIdx) el.classList.add('slot-active');
+                else el.classList.remove('slot-active');
+            });
+
+            if (state.animProgress >= 1) {
+                // Finalize step
+                state.animProgress = 0;
+                
+                if (cmd === 'F') {
+                    state.robot.r += DIRS[state.robot.dir].dr;
+                    state.robot.c += DIRS[state.robot.dir].dc;
+                } else if (cmd === 'R') {
+                    state.robot.dir = (state.robot.dir + 1) % 4;
+                } else if (cmd === 'L') {
+                    state.robot.dir = (state.robot.dir + 3) % 4;
+                }
+                
+                // Snap visual state
+                state.robot.visR = state.robot.r;
+                state.robot.visC = state.robot.c;
+                state.robot.visAngle = DIRS[state.robot.dir].angle;
+                
+                // Crash check
+                if (state.robot.r < 0 || state.robot.r >= state.gridSize || 
+                    state.robot.c < 0 || state.robot.c >= state.gridSize || 
+                    state.map[state.robot.r][state.robot.c] === 1) {
+                    crash();
+                    return;
+                }
+
+                state.currentCmdIdx++;
+                
+                // Play next sound
+                if (state.currentCmdIdx < state.commands.length) {
+                    const nextCmd = state.commands[state.currentCmdIdx];
+                    if (nextCmd === 'F') audio.move();
+                    else audio.turn();
+                }
+            } else {
+                // Interpolate visual state
+                const ease = t => t<.5 ? 2*t*t : -1+(4-2*t)*t; // easeInOutQuad
+                const p = ease(state.animProgress);
+                
+                if (cmd === 'F') {
+                    state.robot.visR = state.robot.r + DIRS[state.robot.dir].dr * p;
+                    state.robot.visC = state.robot.c + DIRS[state.robot.dir].dc * p;
+                } else {
+                    let startAngle = DIRS[state.robot.dir].angle;
+                    let endDir = cmd === 'R' ? (state.robot.dir + 1) % 4 : (state.robot.dir + 3) % 4;
+                    let endAngle = DIRS[endDir].angle;
+                    
+                    // Handle wrap around for angles (-Pi to Pi)
+                    if (startAngle - endAngle > Math.PI) endAngle += Math.PI * 2;
+                    if (endAngle - startAngle > Math.PI) startAngle += Math.PI * 2;
+                    
+                    state.robot.visAngle = startAngle + (endAngle - startAngle) * p;
+                }
+            }
+        }
+
+        function crash() {
+            state.status = 'fail';
+            audio.bump();
+            audio.fail();
+            setTimeout(showFailResult, 500);
+        }
+
+        function checkWinCondition() {
+            if (state.robot.r === state.target.r && state.robot.c === state.target.c) {
+                state.status = 'success';
+                audio.success();
+                
+                // Calculate stars
+                const len = state.commands.length;
+                let stars = 1;
+                if (len === state.optimalLen) stars = 3;
+                else if (len <= state.optimalLen + 2) stars = 2;
+                
+                // Save progress
+                if (!state.progress[state.level] || state.progress[state.level] < stars) {
+                    state.progress[state.level] = stars;
+                    localStorage.setItem('robotProgress', JSON.stringify(state.progress));
+                }
+                
+                setTimeout(() => showSuccessResult(stars), 500);
+            } else {
+                crash(); // Stopped but not at target
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('level-indicator').textContent = `Level ${state.level}`;
+            document.getElementById('slot-count').textContent = state.commands.length;
+            document.getElementById('max-slots').textContent = state.maxSlots;
+            
+            const btnLeft = document.getElementById('btn-cmd-left');
+            if (state.level <= 4) {
+                btnLeft.classList.add('opacity-50', 'cursor-not-allowed');
+                btnLeft.disabled = true;
+            } else {
+                btnLeft.classList.remove('opacity-50', 'cursor-not-allowed');
+                btnLeft.disabled = false;
+            }
+
+            renderSlots();
+        }
+
+        function renderSlots() {
+            const grid = document.getElementById('slots-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < state.maxSlots; i++) {
+                const div = document.createElement('div');
+                div.className = `cmd-slot h-10 rounded-lg flex items-center justify-center font-bold text-sm transition-all border ${i < state.commands.length ? 'bg-white/20 border-white/40 text-white' : 'bg-black/20 border-white/10 text-gray-600 border-dashed'}`;
+                
+                if (i < state.commands.length) {
+                    const cmd = state.commands[i];
+                    div.textContent = cmd === 'F' ? 'FORWARD' : cmd === 'R' ? 'TURN RIGHT' : 'TURN LEFT';
+                    div.classList.add('cursor-pointer', 'hover:bg-red-500/30', 'hover:border-red-500');
+                    div.title = "Click to remove";
+                    div.onclick = () => {
+                        if (state.status === 'idle') {
+                            state.commands.splice(i, 1);
+                            updateUI();
+                        }
+                    };
+                } else {
+                    div.textContent = 'Empty Slot';
+                }
+                grid.appendChild(div);
+            }
+            
+            // Scroll to bottom
+            const container = document.getElementById('slots-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addCommand(cmd) {
+            if (state.status !== 'idle') return;
+            if (state.commands.length < state.maxSlots) {
+                state.commands.push(cmd);
+                updateUI();
+            }
+        }
+
+        // Button Listeners
+        document.getElementById('btn-cmd-forward').onclick = () => { audio.init(); addCommand('F'); };
+        document.getElementById('btn-cmd-right').onclick = () => { audio.init(); addCommand('R'); };
+        document.getElementById('btn-cmd-left').onclick = () => { audio.init(); addCommand('L'); };
+        
+        document.getElementById('btn-clear').onclick = () => {
+            if (state.status === 'idle') {
+                state.commands = [];
+                updateUI();
+            }
+        };
+
+        document.getElementById('btn-run').onclick = () => {
+            audio.init();
+            if (state.status === 'running') return;
+            if (state.commands.length === 0) return;
+            
+            if (state.status !== 'idle') resetToStart(); // if success/fail, reset first
+            
+            state.status = 'running';
+            state.currentCmdIdx = 0;
+            state.animProgress = 0;
+            
+            const firstCmd = state.commands[0];
+            if (firstCmd === 'F') audio.move();
+            else audio.turn();
+        };
+
+        // Panning
+        cvs.addEventListener('mousedown', e => {
+            state.touch.isDown = true;
+            state.touch.startX = e.clientX;
+            state.touch.startY = e.clientY;
+            state.touch.camStartX = state.camera.x;
+            state.touch.camStartY = state.camera.y;
+        });
+        window.addEventListener('mouseup', () => state.touch.isDown = false);
+        window.addEventListener('mousemove', e => {
+            if (!state.touch.isDown) return;
+            state.camera.x = state.touch.camStartX + (e.clientX - state.touch.startX);
+            state.camera.y = state.touch.camStartY + (e.clientY - state.touch.startY);
+        });
+
+        cvs.addEventListener('touchstart', e => {
+            state.touch.isDown = true;
+            state.touch.startX = e.touches[0].clientX;
+            state.touch.startY = e.touches[0].clientY;
+            state.touch.camStartX = state.camera.x;
+            state.touch.camStartY = state.camera.y;
+        });
+        window.addEventListener('touchend', () => state.touch.isDown = false);
+        window.addEventListener('touchmove', e => {
+            if (!state.touch.isDown) return;
+            e.preventDefault(); // prevent scrolling
+            state.camera.x = state.touch.camStartX + (e.touches[0].clientX - state.touch.startX);
+            state.camera.y = state.touch.camStartY + (e.touches[0].clientY - state.touch.startY);
+        }, { passive: false });
+
+        // Zoom & Speed
+        document.getElementById('btn-zoom-in').onclick = () => { state.camera.zoom = Math.min(2, state.camera.zoom + 0.2); };
+        document.getElementById('btn-zoom-out').onclick = () => { state.camera.zoom = Math.max(0.4, state.camera.zoom - 0.2); };
+        document.getElementById('btn-recenter').onclick = centerCamera;
+        
+        document.getElementById('btn-speed').onclick = (e) => {
+            state.speed = state.speed === 1 ? 2 : 1;
+            document.getElementById('speed-indicator').textContent = state.speed + 'x';
+            e.currentTarget.classList.toggle('bg-indigo-500/90');
+            e.currentTarget.classList.toggle('bg-rose-500/90');
+        };
+
+        function showModal(id) {
+            const m = document.getElementById(id);
+            m.classList.remove('hidden');
+            setTimeout(() => {
+                m.classList.remove('opacity-0');
+                m.children[id === 'modal-result' ? 1 : 0].classList.remove('scale-95');
+            }, 10);
+        }
+        
+        function hideModal(id) {
+            const m = document.getElementById(id);
+            m.classList.add('opacity-0');
+            m.children[id === 'modal-result' ? 1 : 0].classList.add('scale-95');
+            setTimeout(() => m.classList.add('hidden'), 300);
+        }
+
+        function showFailResult() {
+            document.getElementById('result-title').textContent = "Oops! Try Again";
+            document.getElementById('result-msg').textContent = "The code logic needs an adjustment.";
+            document.getElementById('result-icon').className = "w-24 h-24 mb-4 rounded-full flex items-center justify-center text-5xl bg-red-500 shadow-[0_0_30px_rgba(239,68,68,0.5)]";
+            document.getElementById('result-icon').innerHTML = "⚙️";
+            document.getElementById('star-container').classList.add('hidden');
+            document.getElementById('btn-result-next').classList.add('hidden');
+            showModal('modal-result');
+        }
+
+        function showSuccessResult(stars) {
+            document.getElementById('result-title').textContent = "Level Clear!";
+            document.getElementById('result-msg').textContent = stars === 3 ? "Perfect Code! Optimal Solution." : "Great job! Can you use fewer blocks?";
+            document.getElementById('result-icon').className = "w-24 h-24 mb-4 rounded-full flex items-center justify-center text-5xl bg-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.8)]";
+            document.getElementById('result-icon').innerHTML = "🏆";
+            
+            const starCont = document.getElementById('star-container');
+            starCont.classList.remove('hidden');
+            const starSVG = starCont.querySelectorAll('svg');
+            starSVG.forEach((s, i) => {
+                s.classList.remove('text-amber-400', 'drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]');
+                s.classList.add('text-gray-600');
+                // Trigger animation delay
+                setTimeout(() => {
+                    if (i < stars) {
+                        s.classList.remove('text-gray-600');
+                        s.classList.add('text-amber-400', 'drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]', 'scale-110');
+                        setTimeout(() => s.classList.remove('scale-110'), 200);
+                    }
+                }, 100 + (i * 200));
+            });
+
+            document.getElementById('btn-result-next').classList.remove('hidden');
+            if (state.level >= MAX_LEVELS) document.getElementById('btn-result-next').classList.add('hidden');
+            
+            startConfetti();
+            showModal('modal-result');
+        }
+
+        document.getElementById('btn-result-retry').onclick = () => {
+            hideModal('modal-result');
+            stopConfetti();
+            resetToStart();
+            document.querySelectorAll('.cmd-slot').forEach(el => el.classList.remove('slot-active'));
+        };
+        
+        document.getElementById('btn-result-next').onclick = () => {
+            hideModal('modal-result');
+            stopConfetti();
+            state.commands = [];
+            generateLevel(state.level + 1);
+        };
+
+        // Levels Menu
+        document.getElementById('btn-levels-menu').onclick = () => {
+            audio.init();
+            renderLevelGrid();
+            showModal('modal-levels');
+        };
+        document.getElementById('btn-close-levels').onclick = () => hideModal('modal-levels');
+
+        function renderLevelGrid() {
+            const grid = document.getElementById('levels-grid');
+            grid.innerHTML = '';
+            let highestUnlocked = 1;
+            for(let i=1; i<=MAX_LEVELS; i++) if(state.progress[i]) highestUnlocked = i+1;
+            highestUnlocked = Math.min(highestUnlocked, MAX_LEVELS);
+
+            for (let i = 1; i <= MAX_LEVELS; i++) {
+                const btn = document.createElement('button');
+                const isUnlocked = i <= highestUnlocked;
+                const stars = state.progress[i] || 0;
+                
+                btn.className = `aspect-square rounded-2xl flex flex-col items-center justify-center font-display font-bold text-xl transition-transform ${isUnlocked ? 'bg-indigo-600 hover:bg-indigo-500 hover:scale-105 shadow-lg active:scale-95' : 'bg-gray-800/50 text-gray-500 cursor-not-allowed border border-gray-700'}`;
+                
+                if (isUnlocked) {
+                    btn.innerHTML = `<span>${i}</span>`;
+                    if (stars > 0) {
+                        const starDiv = document.createElement('div');
+                        starDiv.className = "flex gap-0.5 mt-1";
+                        for(let s=0; s<3; s++) {
+                            starDiv.innerHTML += `<svg class="w-3 h-3 ${s < stars ? 'text-amber-400' : 'text-gray-900/50'}" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>`;
+                        }
+                        btn.appendChild(starDiv);
+                    }
+                    btn.onclick = () => {
+                        hideModal('modal-levels');
+                        state.commands = [];
+                        generateLevel(i);
+                    };
+                } else {
+                    btn.innerHTML = `<svg class="w-6 h-6 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>`;
+                }
+                
+                if (i === state.level) btn.classList.add('ring-4', 'ring-amber-400');
+                grid.appendChild(btn);
+            }
+        }
+
+        // Confetti implementation
+        const confCvs = document.getElementById('confettiCanvas');
+        const confCtx = confCvs.getContext('2d');
+        let particles = [];
+        let confAnimId;
+
+        function startConfetti() {
+            confCvs.width = window.innerWidth;
+            confCvs.height = window.innerHeight;
+            particles = [];
+            const colors = ['#fce18a', '#ff726d', '#b48def', '#f4306d', '#42e2b8'];
+            for(let i=0; i<150; i++) {
+                particles.push({
+                    x: Math.random() * confCvs.width,
+                    y: Math.random() * confCvs.height - confCvs.height,
+                    w: Math.random() * 10 + 5,
+                    h: Math.random() * 10 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vy: Math.random() * 3 + 2,
+                    vx: Math.random() * 4 - 2,
+                    rot: Math.random() * 360,
+                    rs: Math.random() * 10 - 5
+                });
+            }
+            animateConfetti();
+        }
+
+        function stopConfetti() {
+            cancelAnimationFrame(confAnimId);
+            confCtx.clearRect(0,0,confCvs.width, confCvs.height);
+        }
+
+        function animateConfetti() {
+            confAnimId = requestAnimationFrame(animateConfetti);
+            confCtx.clearRect(0,0,confCvs.width, confCvs.height);
+            particles.forEach(p => {
+                p.y += p.vy;
+                p.x += p.vx;
+                p.rot += p.rs;
+                if (p.y > confCvs.height) p.y = -20;
+                
+                confCtx.save();
+                confCtx.translate(p.x, p.y);
+                confCtx.rotate(p.rot * Math.PI/180);
+                confCtx.fillStyle = p.color;
+                confCtx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+                confCtx.restore();
+            });
+        }
+
+        // Initialize
+        resize();
+        
+        // Find highest level to start on
+        let startLvl = 1;
+        for(let i=1; i<=MAX_LEVELS; i++) if(state.progress[i]) startLvl = i;
+        if (state.progress[startLvl] && startLvl < MAX_LEVELS) startLvl++;
+        
+        generateLevel(startLvl);
+        requestAnimationFrame(render);
+
+    </script>
+</body>
+</html>
